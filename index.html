@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="ka" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>კომპიუტერის აწყობის სიმულატორი</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Georgian & Monospace Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+Georgian:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Georgian"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            surface: '#0f172a',
+            card: '#1e293b',
+            accent: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom scrollbar for dark tech workshop aesthetic */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Monitor shake animation on explosion */
+    @keyframes monitor-shake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      10% { transform: translate(-10px, -6px) rotate(-1.5deg); }
+      20% { transform: translate(12px, 5px) rotate(1.5deg); }
+      30% { transform: translate(-8px, 7px) rotate(-1deg); }
+      40% { transform: translate(10px, -8px) rotate(1.2deg); }
+      50% { transform: translate(-6px, 4px) rotate(-0.8deg); }
+      60% { transform: translate(6px, -4px) rotate(0.8deg); }
+      70% { transform: translate(-4px, 2px) rotate(-0.5deg); }
+      80% { transform: translate(4px, -2px) rotate(0.5deg); }
+      90% { transform: translate(-2px, 1px) rotate(0deg); }
+    }
+    .animate-shake {
+      animation: monitor-shake 0.65s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    /* Boot screen glow pulse */
+    @keyframes screen-glow {
+      0%, 100% { box-shadow: 0 0 25px rgba(16, 185, 129, 0.35), inset 0 0 30px rgba(16, 185, 129, 0.2); }
+      50% { box-shadow: 0 0 40px rgba(16, 185, 129, 0.6), inset 0 0 45px rgba(16, 185, 129, 0.35); }
+    }
+    .boot-success-glow {
+      animation: screen-glow 2.5s ease-in-out infinite;
+    }
+
+    /* Explosion flash */
+    @keyframes boom-flash {
+      0% { background: rgba(255, 255, 255, 0.95); }
+      25% { background: rgba(251, 146, 60, 0.9); }
+      60% { background: rgba(239, 68, 68, 0.6); }
+      100% { background: rgba(15, 23, 42, 0.92); }
+    }
+    .animate-boom-flash {
+      animation: boom-flash 0.9s ease-out forwards;
+    }
+
+    /* Subtle CRT scanlines overlay for monitor realism */
+    .scanlines {
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.18) 50%
+      );
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+
+    /* Green highlight glow for selected checklist slots */
+    .slot-selected {
+      background: linear-gradient(135deg, rgba(6, 78, 59, 0.65), rgba(16, 185, 129, 0.18));
+      border-color: #10b981;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.18);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Main App Wrapper -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 backdrop-blur">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-900/40 shrink-0">
+          <!-- CPU Icon SVG -->
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+            <rect x="9" y="9" width="6" height="6"></rect>
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight text-white">კომპიუტერის აწყობის სიმულატორი</h1>
+          <p class="text-xs sm:text-sm text-slate-400">შეარჩიეთ თავსებადი ნაწილები კლიენტის შეკვეთისა და ბიუჯეტის მიხედვით</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs font-medium text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-3 py-2 rounded-xl self-start sm:self-auto">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>სახელოსნო მზადაა</span>
+      </div>
+    </header>
+
+    <!-- 1. Client Order System (კლიენტის შეკვეთა) -->
+    <section id="client-order-card" class="bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/40 border border-emerald-700/40 rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">კლიენტის შეკვეთა</span>
+            <span id="order-id" class="text-xs text-slate-400 font-mono">#001</span>
+          </div>
+          <h2 class="text-base sm:text-xl font-bold text-white flex flex-wrap items-center gap-2">
+            <span>სასურველი ტიპი:</span>
+            <span id="order-type-label" class="text-emerald-400">სათამაშო / გეიმინგი</span>
+          </h2>
+          <p id="order-description" class="text-xs sm:text-sm text-slate-300 max-w-2xl">
+            კლიენტს სურს თანამედროვე სათამაშო კომპიუტერი, რომელიც მაღალ FPS-ს მისცემს ახალ თამაშებში.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 sm:gap-4 shrink-0">
+          <div class="bg-slate-950/80 border border-slate-700/80 rounded-xl px-4 py-2.5 text-center min-w-[140px]">
+            <div class="text-[11px] uppercase tracking-wide text-slate-400 font-medium">მაქს. ბიუჯეტი</div>
+            <div id="order-budget" class="text-xl sm:text-2xl font-extrabold font-mono text-emerald-400">$1,800</div>
+          </div>
+          <button
+            id="btn-new-order"
+            type="button"
+            class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-600 text-sm font-semibold text-white transition flex items-center gap-2 shadow-md cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+            </svg>
+            <span>ახალი შეკვეთა</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. PC Type Selection Tabs -->
+    <section class="space-y-2">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-slate-300">კომპიუტერის კატეგორიები (საჩვენებელი ფილტრი / რეჟიმი):</h3>
+        <span id="active-filter-hint" class="text-xs text-slate-400 hidden sm:inline">აირჩიეთ კატეგორია ნაწილების სანახავად ან ყველა ნაწილი ერთად</span>
+      </div>
+      <div id="pc-type-tabs" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- Main Two-Column Responsive Layout -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left Column: PC Parts Selection Panel -->
+      <div class="lg:col-span-7 xl:col-span-7 space-y-4">
+        <div id="parts-container" class="space-y-4">
+          <!-- Categories and parts populated dynamically by JS -->
+        </div>
+      </div>
+
+      <!-- Right Column: Sticky Panel (Monitor + Selected Parts Green Checklist + Buttons) -->
+      <aside class="lg:col-span-5 xl:col-span-5 lg:sticky lg:top-4 space-y-4">
+
+        <!-- Monitor Simulation Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-2xl space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+              <span id="monitor-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600 transition-colors"></span>
+              <span>მონიტორი და ჩართვის სიმულაცია</span>
+            </h3>
+            <span id="monitor-status-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">გამორთულია</span>
+          </div>
+
+          <!-- Realistic Monitor Visual -->
+          <div id="monitor-wrapper" class="relative mx-auto w-full transition-transform">
+            <!-- Outer Bezel -->
+            <div class="bg-slate-800 border-4 border-slate-700 rounded-xl p-2 shadow-[0_12px_40px_rgba(0,0,0,0.65)] relative">
+              <!-- Screen Area -->
+              <div id="monitor-screen" class="relative w-full aspect-[16/10] bg-slate-950 rounded-lg overflow-hidden border border-slate-900 flex items-center justify-center">
+                <!-- Scanlines overlay -->
+                <div class="scanlines absolute inset-0 z-10 opacity-40"></div>
+
+                <!-- Explosion Canvas -->
+                <canvas id="fx-canvas" class="absolute inset-0 w-full h-full z-20 pointer-events-none"></canvas>
+
+                <!-- Screen Crack SVG (Hidden until explosion) -->
+                <svg id="screen-crack" class="absolute inset-0 w-full h-full z-20 pointer-events-none opacity-0 transition-opacity duration-300" viewBox="0 0 400 250" preserveAspectRatio="none">
+                  <g stroke="#e2e8f0" stroke-width="1.6" stroke-opacity="0.85" fill="none">
+                    <path d="M200 125 L160 80 L110 60 L40 20" />
+                    <path d="M200 125 L160 80 L140 15" />
+                    <path d="M200 125 L250 75 L310 50 L380 15" />
+                    <path d="M200 125 L250 75 L270 10" />
+                    <path d="M200 125 L265 145 L330 185 L395 220" />
+                    <path d="M200 125 L265 145 L350 135" />
+                    <path d="M200 125 L145 160 L80 210 L20 245" />
+                    <path d="M200 125 L145 160 L55 150" />
+                    <path d="M200 125 L195 190 L215 245" />
+                  </g>
+                  <circle cx="200" cy="125" r="8" fill="#0f172a" stroke="#f87171" stroke-width="1.5" />
+                </svg>
+
+                <!-- Screen Content Layer -->
+                <div id="screen-content" class="relative z-10 w-full h-full flex flex-col items-center justify-center p-4 text-center">
+                  <!-- Default Powered Off State -->
+                  <div class="text-slate-600 space-y-2">
+                    <svg class="w-10 h-10 mx-auto opacity-40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9"></path>
+                    </svg>
+                    <p class="text-xs font-medium">ეკრანი გამორთულია — აირჩიეთ 7-ვე ნაწილი და დააჭირეთ „ჩართვა“-ს</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Monitor Bottom Chin & Power LED -->
+              <div class="flex items-center justify-between pt-1.5 px-2">
+                <span class="text-[10px] font-mono text-slate-500 tracking-widest uppercase">TechBuild</span>
+                <div id="monitor-led" class="w-2.5 h-1 rounded-full bg-slate-600 transition-all duration-300"></div>
+              </div>
+            </div>
+
+            <!-- Monitor Stand -->
+            <div class="w-16 h-5 bg-gradient-to-b from-slate-700 to-slate-800 mx-auto shadow-inner"></div>
+            <div class="w-36 h-2.5 bg-slate-700 rounded-full mx-auto shadow-lg"></div>
+          </div>
+
+          <!-- Feedback / Error Message Box -->
+          <div id="feedback-box" class="hidden rounded-xl p-3 text-xs sm:text-sm border space-y-1.5">
+            <div id="feedback-title" class="font-bold"></div>
+            <ul id="feedback-list" class="list-disc list-inside space-y-1 text-xs"></ul>
+          </div>
+        </div>
+
+        <!-- 4. Selected Parts Overview Panel (ცალკე სივრცე) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">არჩეული ნაწილები</h3>
+            <span id="selected-count-badge" class="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 / 7</span>
+          </div>
+
+          <!-- Green Checklist Slots -->
+          <div id="checklist-container" class="space-y-2">
+            <!-- Populated dynamically by JS -->
+          </div>
+
+          <!-- Summary Stats -->
+          <div class="pt-3 border-t border-slate-800 grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] text-slate-400">ჯამური ფასი</div>
+              <div id="summary-price" class="text-sm sm:text-base font-bold font-mono text-white">$0</div>
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] text-slate-400">სიმძლავრე (W)</div>
+              <div id="summary-wattage" class="text-sm sm:text-base font-bold font-mono text-amber-400">0W</div>
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] text-slate-400">დარჩ. ბიუჯეტი</div>
+              <div id="summary-remaining" class="text-sm sm:text-base font-bold font-mono text-emerald-400">$1,800</div>
+            </div>
+          </div>
+
+          <!-- 5. Bottom Action Buttons: "ჩართვა" & "თავიდან დაწყება" -->
+          <div class="grid grid-cols-2 gap-3 pt-2">
+            <button
+              id="btn-power-on"
+              type="button"
+              class="py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-95 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-900/40 border border-emerald-400/30 transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9"></path>
+              </svg>
+              <span>ჩართვა</span>
+            </button>
+
+            <button
+              id="btn-reset"
+              type="button"
+              class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-rose-900/60 active:scale-95 text-slate-200 hover:text-rose-200 font-bold text-sm sm:text-base border border-slate-700 hover:border-rose-500/50 transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+              </svg>
+              <span>თავიდან დაწყება</span>
+            </button>
+          </div>
+        </div>
+
+      </aside>
+    </main>
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    // =========================================================================
+    // 1. DATA DEFINITIONS (Georgian UI, English Hardware Model Names, USD Prices)
+    // =========================================================================
+
+    const PC_TYPES = [
+      { id: 'all', label: 'ყველა ნაწილი', desc: 'ყველა კატეგორიის ნაწილების ჩვენება' },
+      { id: 'office', label: 'საოფისე', desc: 'სტაბილური და ეკონომიური კომპიუტერი სამუშაოსთვის' },
+      { id: 'gaming', label: 'სათამაშო / გეიმინგი', desc: 'მაღალი წარმადობა თანამედროვე თამაშებისთვის' },
+      { id: 'retro', label: 'ძველებური', desc: 'კლასიკური 90-იანი / 2000-იანი წლების კომპიუტერი' },
+      { id: 'editing', label: 'ვიდეომონტაჟისთვის', desc: 'ძლიერი სისტემა 4K ვიდეომონტაჟისა და რენდერისთვის' },
+    ];
+
+    const CATEGORY_META = [
+      { key: 'cpu', label: 'პროცესორი', shortLabel: 'პროცესორი (CPU)', icon: '🧠' },
+      { key: 'mobo', label: 'დედაპლატა', shortLabel: 'დედაპლატა', icon: '🟩' },
+      { key: 'ram', label: 'ოპერატიული მეხსიერება', shortLabel: 'ოპერატიული (RAM)', icon: '⚡' },
+      { key: 'gpu', label: 'ვიდეო ბარათი', shortLabel: 'ვიდეო ბარათი (GPU)', icon: '🎮' },
+      { key: 'storage', label: 'შიდა მეხსიერება', shortLabel: 'შიდა მეხსიერება', icon: '💾' },
+      { key: 'case', label: 'კორპუსი', shortLabel: 'კორპუსი', icon: '🖥️' },
+      { key: 'psu', label: 'კვების ბლოკი', shortLabel: 'კვების ბლოკი (PSU)', icon: '🔌' },
+    ];
+
+    const PARTS_DB = {
+      cpu: [
+        { id: 'cpu-pentium2', name: 'Intel Pentium II 400MHz', price: 35, watt: 28, socket: 'Slot 1', era: 'retro', tier: 1, tag: 'ძველებური' },
+        { id: 'cpu-athlonxp', name: 'AMD Athlon XP 2400+', price: 45, watt: 68, socket: 'Socket A', era: 'retro', tier: 1, tag: 'ძველებური' },
+        { id: 'cpu-i3-12100', name: 'Intel Core i3-12100', price: 115, watt: 60, socket: 'LGA1700', era: 'modern', tier: 2, tag: 'საოფისე' },
+        { id: 'cpu-r5-5600', name: 'AMD Ryzen 5 5600', price: 135, watt: 65, socket: 'AM4', era: 'modern', tier: 2, tag: 'საოფისე / გეიმინგი' },
+        { id: 'cpu-i5-13600k', name: 'Intel Core i5-13600K', price: 295, watt: 125, socket: 'LGA1700', era: 'modern', tier: 3, tag: 'გეიმინგი' },
+        { id: 'cpu-r7-7800x3d', name: 'AMD Ryzen 7 7800X3D', price: 380, watt: 120, socket: 'AM5', era: 'modern', tier: 4, tag: 'გეიმინგი' },
+        { id: 'cpu-i9-14900k', name: 'Intel Core i9-14900K', price: 580, watt: 253, socket: 'LGA1700', era: 'modern', tier: 5, tag: 'ვიდეომონტაჟი' },
+        { id: 'cpu-r9-7950x', name: 'AMD Ryzen 9 7950X', price: 550, watt: 170, socket: 'AM5', era: 'modern', tier: 5, tag: 'ვიდეომონტაჟი' },
+      ],
+      mobo: [
+        { id: 'mobo-slot1', name: 'Retro Slot 1 Board', price: 40, watt: 25, socket: 'Slot 1', ramType: 'SDRAM', formFactor: 'mATX', era: 'retro', tag: 'ძველებური' },
+        { id: 'mobo-socketa', name: 'Retro Socket A Board', price: 48, watt: 30, socket: 'Socket A', ramType: 'SDRAM', formFactor: 'ATX', era: 'retro', tag: 'ძველებური' },
+        { id: 'mobo-h610', name: 'Budget H610', price: 85, watt: 35, socket: 'LGA1700', ramType: 'DDR4', formFactor: 'mATX', era: 'modern', tag: 'საოფისე' },
+        { id: 'mobo-b550', name: 'B550 Gaming', price: 120, watt: 40, socket: 'AM4', ramType: 'DDR4', formFactor: 'ATX', era: 'modern', tag: 'საოფისე / გეიმინგი' },
+        { id: 'mobo-b650', name: 'B650 Plus', price: 185, watt: 45, socket: 'AM5', ramType: 'DDR5', formFactor: 'ATX', era: 'modern', tag: 'გეიმინგი' },
+        { id: 'mobo-z790', name: 'Z790 Pro', price: 290, watt: 60, socket: 'LGA1700', ramType: 'DDR5', formFactor: 'ATX', era: 'modern', tag: 'ვიდეომონტაჟი' },
+        { id: 'mobo-x670e', name: 'X670E Creator', price: 410, watt: 65, socket: 'AM5', ramType: 'DDR5', formFactor: 'E-ATX', era: 'modern', tag: 'ვიდეომონტაჟი' },
+      ],
+      ram: [
+        { id: 'ram-256sd', name: '256MB SDRAM', price: 18, watt: 5, ramType: 'SDRAM', era: 'retro', sizeGB: 0.25, tag: 'ძველებური' },
+        { id: 'ram-8d4', name: '8GB DDR4', price: 28, watt: 6, ramType: 'DDR4', era: 'modern', sizeGB: 8, tag: 'საოფისე' },
+        { id: 'ram-16d4', name: '16GB DDR4', price: 48, watt: 8, ramType: 'DDR4', era: 'modern', sizeGB: 16, tag: 'საოფისე / გეიმინგი' },
+        { id: 'ram-32d5', name: '32GB DDR5', price: 115, watt: 12, ramType: 'DDR5', era: 'modern', sizeGB: 32, tag: 'გეიმინგი' },
+        { id: 'ram-64d5', name: '64GB DDR5', price: 220, watt: 16, ramType: 'DDR5', era: 'modern', sizeGB: 64, tag: 'ვიდეომონტაჟი' },
+        { id: 'ram-128d5', name: '128GB DDR5', price: 420, watt: 24, ramType: 'DDR5', era: 'modern', sizeGB: 128, tag: 'ვიდეომონტაჟი' },
+      ],
+      gpu: [
+        { id: 'gpu-voodoo2', name: '3dfx Voodoo2 / GeForce 2', price: 45, watt: 25, era: 'retro', tier: 1, tag: 'ძველებური' },
+        { id: 'gpu-igpu', name: 'Integrated Graphics', price: 0, watt: 0, era: 'modern', tier: 1, tag: 'საოფისე' },
+        { id: 'gpu-1650', name: 'GTX 1650', price: 145, watt: 75, era: 'modern', tier: 2, tag: 'საოფისე / გეიმინგი' },
+        { id: 'gpu-3060', name: 'RTX 3060', price: 290, watt: 170, era: 'modern', tier: 3, tag: 'გეიმინგი' },
+        { id: 'gpu-4070ti', name: 'RTX 4070 Ti', price: 780, watt: 285, era: 'modern', tier: 4, tag: 'გეიმინგი' },
+        { id: 'gpu-7900xtx', name: 'RX 7900 XTX', price: 960, watt: 355, era: 'modern', tier: 4, tag: 'გეიმინგი / მონტაჟი' },
+        { id: 'gpu-4090', name: 'RTX 4090', price: 1650, watt: 450, era: 'modern', tier: 5, tag: 'ვიდეომონტაჟი' },
+      ],
+      storage: [
+        { id: 'sto-40ide', name: '40GB IDE HDD', price: 20, watt: 8, era: 'retro', tier: 1, tag: 'ძველებური' },
+        { id: 'sto-500sata', name: '500GB SATA SSD', price: 42, watt: 4, era: 'modern', tier: 2, tag: 'საოფისე' },
+        { id: 'sto-1tnvme', name: '1TB NVMe SSD', price: 78, watt: 6, era: 'modern', tier: 3, tag: 'გეიმინგი' },
+        { id: 'sto-2tnvme', name: '2TB PCIe 4.0 NVMe', price: 155, watt: 8, era: 'modern', tier: 4, tag: 'გეიმინგი / მონტაჟი' },
+        { id: 'sto-4tnvme', name: '4TB Pro NVMe', price: 320, watt: 10, era: 'modern', tier: 5, tag: 'ვიდეომონტაჟი' },
+      ],
+      case: [
+        { id: 'case-retro-mini', name: 'Retro Beige Mini Tower', caseType: 'Mini Tower', price: 35, watt: 0, allowedForms: ['Mini-ITX', 'mATX'], era: 'retro', tag: 'Mini Tower' },
+        { id: 'case-compact-mini', name: 'Compact Mini Tower', caseType: 'Mini Tower', price: 58, watt: 5, allowedForms: ['Mini-ITX', 'mATX'], era: 'modern', tag: 'Mini Tower' },
+        { id: 'case-budget-mid', name: 'Budget Mid Tower', caseType: 'Mid Tower', price: 65, watt: 8, allowedForms: ['Mini-ITX', 'mATX', 'ATX'], era: 'modern', tag: 'Mid Tower' },
+        { id: 'case-airflow-mid', name: 'Airflow Mid Tower', caseType: 'Mid Tower', price: 110, watt: 12, allowedForms: ['Mini-ITX', 'mATX', 'ATX'], era: 'modern', tag: 'Mid Tower' },
+        { id: 'case-pro-full', name: 'Pro Full Tower', caseType: 'Full Tower', price: 195, watt: 18, allowedForms: ['Mini-ITX', 'mATX', 'ATX', 'E-ATX'], era: 'modern', tag: 'Full Tower' },
+      ],
+      psu: [
+        { id: 'psu-300', name: '300W Generic', price: 25, maxWatt: 300, tag: '300W' },
+        { id: 'psu-500', name: '500W Bronze', price: 52, maxWatt: 500, tag: '500W' },
+        { id: 'psu-650', name: '650W Gold', price: 85, maxWatt: 650, tag: '650W' },
+        { id: 'psu-750', name: '750W Gold', price: 110, maxWatt: 750, tag: '750W' },
+        { id: 'psu-850', name: '850W Platinum', price: 155, maxWatt: 850, tag: '850W' },
+        { id: 'psu-1000', name: '1000W Titanium', price: 230, maxWatt: 1000, tag: '1000W' },
+        { id: 'psu-1200', name: '1200W Platinum', price: 275, maxWatt: 1200, tag: '1200W' },
+      ],
+    };
+
+    const CLIENT_ORDERS_POOL = [
+      {
+        type: 'office',
+        typeLabel: 'საოფისე',
+        budget: 550,
+        desc: 'კლიენტს სჭირდება საიმედო საოფისე კომპიუტერი დოკუმენტებთან, ბრაუზერთან და ცხრილებთან სამუშაოდ.',
+      },
+      {
+        type: 'office',
+        typeLabel: 'საოფისე',
+        budget: 700,
+        desc: 'მცირე ბიზნესს სურს სწრაფი საოფისე კომპიუტერი SSD მეხსიერებით და ეკონომიური კვებით.',
+      },
+      {
+        type: 'gaming',
+        typeLabel: 'სათამაშო / გეიმინგი',
+        budget: 1450,
+        desc: 'გეიმერს სურს თანამედროვე კომპიუტერი, რომელიც შეუფერხებლად გაუშვებს ახალ თამაშებს Full HD / 2K-ზე.',
+      },
+      {
+        type: 'gaming',
+        typeLabel: 'სათამაშო / გეიმინგი',
+        budget: 2100,
+        desc: 'ენთუზიასტს სურს ძლიერი სათამაშო სისტემა მინიმუმ RTX სერიის ვიდეობარათით და DDR5 მეხსიერებით.',
+      },
+      {
+        type: 'retro',
+        typeLabel: 'ძველებური',
+        budget: 280,
+        desc: 'კოლექციონერს სურს კლასიკური 90-იანი / 2000-იანი წლების რეტრო კომპიუტერი ძველი თამაშებისთვის.',
+      },
+      {
+        type: 'editing',
+        typeLabel: 'ვიდეომონტაჟისთვის',
+        budget: 3400,
+        desc: 'ვიდეოკრეატორს სჭირდება პროფესიონალური სისტემა 4K ვიდეომონტაჟისა და 3D რენდერისთვის.',
+      },
+      {
+        type: 'editing',
+        typeLabel: 'ვიდეომონტაჟისთვის',
+        budget: 4200,
+        desc: 'სტუდიას სურს უმაღლესი კლასის სადგური მძლავრი პროცესორით, დიდი RAM-ით და RTX 4090-ით.',
+      },
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let state = {
+      orderCounter: 1,
+      currentOrder: CLIENT_ORDERS_POOL[2], // Default Gaming order
+      activeFilter: 'all', // PC type tab filter
+      selected: {
+        cpu: null,
+        mobo: null,
+        ram: null,
+        gpu: null,
+        storage: null,
+        case: null,
+        psu: null,
+      },
+      monitorState: 'off', // 'off' | 'booting' | 'on' | 'exploded'
+      bootTimer: null,
+    };
+
+    // AudioContext for synthesized sound effects
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    // =========================================================================
+    // 3. SOUND EFFECTS (Web Audio API - No external URLs)
+    // =========================================================================
+    function playStartupChime() {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const freqs = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.12);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.12 + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.65);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.12);
+          osc.stop(now + idx * 0.12 + 0.7);
+        });
+      } catch (e) {
+        // Ignore audio errors if blocked
+      }
+    }
+
+    function playExplosionSound() {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // 1. White noise burst (blast)
+        const bufferSize = ctx.sampleRate * 1.1;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.28));
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1400, now);
+        filter.frequency.exponentialRampToValueAtTime(110, now + 0.9);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.55, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+        noise.start(now);
+
+        // 2. Low-frequency boom
+        const boomOsc = ctx.createOscillator();
+        const boomGain = ctx.createGain();
+        boomOsc.type = 'sawtooth';
+        boomOsc.frequency.setValueAtTime(130, now);
+        boomOsc.frequency.exponentialRampToValueAtTime(28, now + 0.55);
+
+        boomGain.gain.setValueAtTime(0.45, now);
+        boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+
+        boomOsc.connect(boomGain);
+        boomGain.connect(ctx.destination);
+        boomOsc.start(now);
+        boomOsc.stop(now + 0.65);
+      } catch (e) {
+        // Ignore audio errors if blocked
+      }
+    }
+
+    // =========================================================================
+    // 4. EXPLOSION CANVAS ANIMATION (Sparks, Fire, Smoke)
+    // =========================================================================
+    let fxParticles = [];
+    let fxAnimId = null;
+
+    function triggerExplosionCanvas() {
+      const canvas = document.getElementById('fx-canvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width || 400;
+      canvas.height = rect.height || 250;
+      const ctx = canvas.getContext('2d');
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+
+      fxParticles = [];
+      // Create fire & spark particles
+      for (let i = 0; i < 65; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 8;
+        const isSpark = i % 2 === 0;
+        fxParticles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - (isSpark ? 1.5 : 0.5),
+          size: isSpark ? 2 + Math.random() * 3 : 10 + Math.random() * 18,
+          alpha: 1,
+          decay: isSpark ? 0.02 + Math.random() * 0.02 : 0.015 + Math.random() * 0.015,
+          color: isSpark
+            ? ['#fde047', '#fb923c', '#ffffff'][Math.floor(Math.random() * 3)]
+            : ['#ef4444', '#f97316', '#334155'][Math.floor(Math.random() * 3)],
+          gravity: isSpark ? 0.25 : -0.05,
+        });
+      }
+
+      if (fxAnimId) cancelAnimationFrame(fxAnimId);
+
+      function renderFx() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        for (const p of fxParticles) {
+          if (p.alpha <= 0) continue;
+          alive = true;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += p.gravity;
+          p.alpha -= p.decay;
+
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        if (alive) {
+          fxAnimId = requestAnimationFrame(renderFx);
+        }
+      }
+      renderFx();
+    }
+
+    function clearExplosionCanvas() {
+      if (fxAnimId) cancelAnimationFrame(fxAnimId);
+      const canvas = document.getElementById('fx-canvas');
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    // =========================================================================
+    // 5. RENDERING FUNCTIONS
+    // =========================================================================
+
+    function formatUSD(amount) {
+      return '$' + amount.toLocaleString('en-US');
+    }
+
+    function renderClientOrder() {
+      const o = state.currentOrder;
+      document.getElementById('order-id').textContent = '#' + String(state.orderCounter).padStart(3, '0');
+      document.getElementById('order-type-label').textContent = o.typeLabel;
+      document.getElementById('order-description').textContent = o.desc;
+      document.getElementById('order-budget').textContent = formatUSD(o.budget);
+    }
+
+    function renderTypeTabs() {
+      const container = document.getElementById('pc-type-tabs');
+      container.innerHTML = PC_TYPES.map((t) => {
+        const isActive = state.activeFilter === t.id;
+        const isOrderMatch = state.currentOrder.type === t.id;
+        return `
+          <button
+            type="button"
+            onclick="setFilter('${t.id}')"
+            class="px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer relative ${
+              isActive
+                ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300 shadow-sm shadow-emerald-900/50'
+                : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+            }"
+          >
+            ${t.label}
+            ${isOrderMatch ? '<span class="absolute -top-1.5 -right-1.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-slate-950" title="კლიენტის შეკვეთა"></span>' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function partMatchesFilter(catKey, part) {
+      if (state.activeFilter === 'all') return true;
+      if (catKey === 'psu') return true;
+      const t = (part.tag || '').toLowerCase();
+      if (state.activeFilter === 'retro') return part.era === 'retro' || t.includes('ძველებური');
+      if (state.activeFilter === 'office') return t.includes('საოფისე') || part.caseType === 'Mini Tower' || part.caseType === 'Mid Tower';
+      if (state.activeFilter === 'gaming') return t.includes('გეიმინგი') || part.caseType === 'Mid Tower' || part.caseType === 'Full Tower';
+      if (state.activeFilter === 'editing') return t.includes('ვიდეომონტაჟი') || t.includes('მონტაჟი') || part.caseType === 'Full Tower' || part.caseType === 'Mid Tower';
+      return true;
+    }
+
+    function renderPartsPanel() {
+      const container = document.getElementById('parts-container');
+      container.innerHTML = CATEGORY_META.map((cat) => {
+        const items = PARTS_DB[cat.key].filter((item) => partMatchesFilter(cat.key, item));
+        const selectedItem = state.selected[cat.key];
+
+        return `
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                <span>${cat.icon}</span>
+                <span>${cat.label}</span>
+              </h3>
+              ${
+                selectedItem
+                  ? `<span class="text-xs font-medium text-emerald-400 bg-emerald-950/70 border border-emerald-700/60 px-2.5 py-0.5 rounded-full">არჩეულია</span>`
+                  : `<span class="text-xs text-slate-500">აირჩიეთ 1</span>`
+              }
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${items
+                .map((item) => {
+                  const isSel = selectedItem && selectedItem.id === item.id;
+                  const metaBadges = [];
+                  if (item.socket) metaBadges.push(item.socket);
+                  if (item.formFactor) metaBadges.push(item.formFactor);
+                  if (item.ramType) metaBadges.push(item.ramType);
+                  if (item.caseType) metaBadges.push(item.caseType);
+                  if (item.watt) metaBadges.push(item.watt + 'W');
+                  if (item.maxWatt) metaBadges.push('მაქს. ' + item.maxWatt + 'W');
+
+                  return `
+                    <button
+                      type="button"
+                      onclick="selectPart('${cat.key}', '${item.id}')"
+                      class="text-left p-3 rounded-xl border transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 ${
+                        isSel
+                          ? 'bg-emerald-950/70 border-emerald-500 ring-1 ring-emerald-400/60 shadow-md shadow-emerald-950'
+                          : 'bg-slate-950/70 border-slate-800 hover:border-slate-600 hover:bg-slate-800/60'
+                      }"
+                    >
+                      <div class="flex items-start justify-between gap-2">
+                        <span class="font-mono font-bold text-xs sm:text-sm ${isSel ? 'text-emerald-300' : 'text-slate-100'} leading-snug">
+                          ${item.name}
+                        </span>
+                        <span class="font-mono font-extrabold text-xs sm:text-sm shrink-0 ${isSel ? 'text-emerald-400' : 'text-amber-300'}">
+                          ${formatUSD(item.price)}
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex flex-wrap gap-1">
+                          ${metaBadges
+                            .map(
+                              (b) =>
+                                `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">${b}</span>`
+                            )
+                            .join('')}
+                        </div>
+                        <span class="text-[10px] text-slate-400">${item.tag || ''}</span>
+                      </div>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function calculateTotals() {
+      let totalPrice = 0;
+      let totalWatt = 0;
+      let count = 0;
+
+      for (const cat of CATEGORY_META) {
+        const p = state.selected[cat.key];
+        if (p) {
+          count++;
+          totalPrice += p.price || 0;
+          if (cat.key !== 'psu') {
+            totalWatt += p.watt || 0;
+          }
+        }
+      }
+      return { totalPrice, totalWatt, count };
+    }
+
+    function renderChecklist() {
+      const container = document.getElementById('checklist-container');
+      const { totalPrice, totalWatt, count } = calculateTotals();
+      const remaining = state.currentOrder.budget - totalPrice;
+
+      document.getElementById('selected-count-badge').textContent = `${count} / 7`;
+      document.getElementById('summary-price').textContent = formatUSD(totalPrice);
+      document.getElementById('summary-wattage').textContent = `${totalWatt}W`;
+
+      const remEl = document.getElementById('summary-remaining');
+      remEl.textContent = (remaining < 0 ? '-' : '') + formatUSD(Math.abs(remaining));
+      remEl.className = `text-sm sm:text-base font-bold font-mono ${
+        remaining < 0 ? 'text-rose-400' : 'text-emerald-400'
+      }`;
+
+      container.innerHTML = CATEGORY_META.map((cat) => {
+        const p = state.selected[cat.key];
+        if (p) {
+          // Bright green slot when selected
+          return `
+            <div class="slot-selected border rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition-all">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center text-xs font-black shrink-0">✓</span>
+                <div class="min-w-0">
+                  <div class="text-[10px] text-emerald-300/90 font-semibold">${cat.shortLabel}</div>
+                  <div class="text-xs font-mono font-bold text-white truncate">${p.name}</div>
+                </div>
+              </div>
+              <span class="font-mono font-bold text-xs text-emerald-300 shrink-0">${formatUSD(p.price)}</span>
+            </div>
+          `;
+        }
+        // Neutral/gray slot when not selected
+        return `
+          <div class="bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition-all">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-500 border border-slate-700 flex items-center justify-center text-[10px] shrink-0">○</span>
+              <div>
+                <div class="text-xs text-slate-400 font-medium">${cat.shortLabel}</div>
+                <div class="text-[10px] text-slate-600">არ არის არჩეული</div>
+              </div>
+            </div>
+            <span class="font-mono text-xs text-slate-600">$0</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function showFeedback(type, title, messages) {
+      const box = document.getElementById('feedback-box');
+      const titleEl = document.getElementById('feedback-title');
+      const listEl = document.getElementById('feedback-list');
+
+      box.classList.remove('hidden', 'bg-amber-950/60', 'border-amber-600/60', 'text-amber-200', 'bg-rose-950/60', 'border-rose-600/60', 'text-rose-200', 'bg-emerald-950/60', 'border-emerald-600/60', 'text-emerald-200');
+
+      if (type === 'warn') {
+        box.classList.add('bg-amber-950/60', 'border-amber-600/60', 'text-amber-200');
+      } else if (type === 'error') {
+        box.classList.add('bg-rose-950/60', 'border-rose-600/60', 'text-rose-200');
+      } else {
+        box.classList.add('bg-emerald-950/60', 'border-emerald-600/60', 'text-emerald-200');
+      }
+
+      titleEl.textContent = title;
+      listEl.innerHTML = messages.map((m) => `<li>${m}</li>`).join('');
+    }
+
+    function hideFeedback() {
+      document.getElementById('feedback-box').classList.add('hidden');
+    }
+
+    function resetMonitorVisual() {
+      if (state.bootTimer) {
+        clearTimeout(state.bootTimer);
+        state.bootTimer = null;
+      }
+      state.monitorState = 'off';
+      clearExplosionCanvas();
+
+      const wrapper = document.getElementById('monitor-wrapper');
+      const screen = document.getElementById('monitor-screen');
+      const crack = document.getElementById('screen-crack');
+      const dot = document.getElementById('monitor-status-dot');
+      const led = document.getElementById('monitor-led');
+      const badge = document.getElementById('monitor-status-badge');
+      const content = document.getElementById('screen-content');
+
+      wrapper.classList.remove('animate-shake');
+      screen.classList.remove('boot-success-glow', 'animate-boom-flash');
+      crack.style.opacity = '0';
+
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-600 transition-colors';
+      led.className = 'w-2.5 h-1 rounded-full bg-slate-600 transition-all duration-300';
+      badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+      badge.textContent = 'გამორთულია';
+
+      content.innerHTML = `
+        <div class="text-slate-600 space-y-2">
+          <svg class="w-10 h-10 mx-auto opacity-40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9"></path>
+          </svg>
+          <p class="text-xs font-medium">ეკრანი გამორთულია — აირჩიეთ 7-ვე ნაწილი და დააჭირეთ „ჩართვა“-ს</p>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. USER ACTIONS
+    // =========================================================================
+
+    function setFilter(filterId) {
+      state.activeFilter = filterId;
+      renderTypeTabs();
+      renderPartsPanel();
+    }
+
+    function selectPart(categoryKey, partId) {
+      const part = PARTS_DB[categoryKey].find((p) => p.id === partId);
+      if (!part) return;
+      state.selected[categoryKey] = part;
+      renderPartsPanel();
+      renderChecklist();
+      hideFeedback();
+      if (state.monitorState === 'exploded' || state.monitorState === 'on') {
+        resetMonitorVisual();
+      }
+    }
+
+    function generateNewOrder() {
+      const pool = CLIENT_ORDERS_POOL.filter((o) => o.desc !== state.currentOrder.desc);
+      const next = pool[Math.floor(Math.random() * pool.length)] || CLIENT_ORDERS_POOL[0];
+      state.orderCounter++;
+      state.currentOrder = next;
+      state.activeFilter = 'all';
+      renderClientOrder();
+      renderTypeTabs();
+      renderPartsPanel();
+      renderChecklist();
+      hideFeedback();
+      resetMonitorVisual();
+    }
+
+    function validateBuild() {
+      const s = state.selected;
+      const order = state.currentOrder;
+      const { totalPrice, totalWatt } = calculateTotals();
+      const errors = [];
+
+      // 1. CPU & Motherboard socket compatibility
+      if (s.cpu.socket !== s.mobo.socket) {
+        errors.push(`პროცესორი (${s.cpu.socket}) და დედაპლატა (${s.mobo.socket}) არათავსებადია!`);
+      }
+
+      // 2. RAM & Motherboard compatibility
+      if (s.ram.ramType !== s.mobo.ramType) {
+        errors.push(`ოპერატიული მეხსიერება (${s.ram.ramType}) არ მიდის არჩეულ დედაპლატაზე (${s.mobo.ramType})!`);
+      }
+
+      // 3. Era mismatch (Retro vs Modern)
+      const isRetroCpu = s.cpu.era === 'retro';
+      const isRetroGpu = s.gpu.era === 'retro';
+      const isRetroSto = s.storage.era === 'retro';
+      if (isRetroCpu && (!isRetroGpu || !isRetroSto)) {
+        errors.push('ძველებური პროცესორი არათავსებადია თანამედროვე ვიდეობარათთან ან SSD მეხსიერებასთან!');
+      } else if (!isRetroCpu && isRetroGpu) {
+        errors.push('ძველებური ვიდეო ბარათი არათავსებადია თანამედროვე სისტემასთან!');
+      }
+
+      // 4. Case form factor compatibility
+      if (!s.case.allowedForms.includes(s.mobo.formFactor)) {
+        errors.push(`დედაპლატა (${s.mobo.formFactor}) არ ეტევა კორპუსში (${s.case.caseType})!`);
+      }
+
+      // 5. PSU Wattage check
+      if (s.psu.maxWatt < totalWatt) {
+        errors.push(`კვების ბლოკი არ არის საკმარისი! სისტემას სჭირდება ${totalWatt}W, არჩეულია ${s.psu.maxWatt}W.`);
+      }
+
+      // 6. Budget check
+      if (totalPrice > order.budget) {
+        errors.push(`ბიუჯეტს გადააჭარბეთ! ფასი: ${formatUSD(totalPrice)}, კლიენტის ბიუჯეტი: ${formatUSD(order.budget)}.`);
+      }
+
+      // 7. PC Type suitability check
+      if (order.type === 'retro' && s.cpu.era !== 'retro') {
+        errors.push('კლიენტმა შეუკვეთა „ძველებური“ კომპიუტერი — აირჩიეთ რეტრო ნაწილები!');
+      } else if (order.type === 'office' && s.cpu.era === 'retro') {
+        errors.push('საოფისე კომპიუტერისთვის ძველებური ნაწილები არ გამოდგება!');
+      } else if (order.type === 'gaming') {
+        if (s.cpu.era === 'retro' || s.gpu.id === 'gpu-igpu' || s.gpu.tier < 3) {
+          errors.push('სათამაშო კომპიუტერისთვის საჭიროა მძლავრი ვიდეო ბარათი (მინ. RTX 3060) და თანამედროვე პროცესორი!');
+        }
+      } else if (order.type === 'editing') {
+        if (s.cpu.tier < 4 || s.ram.sizeGB < 32 || s.gpu.tier < 4) {
+          errors.push('ვიდეომონტაჟისთვის საჭიროა მძლავრი პროცესორი, მინიმუმ 32GB DDR5 RAM და ძლიერი GPU!');
+        }
+      }
+
+      return errors;
+    }
+
+    function powerOnSimulation() {
+      const { count, totalPrice, totalWatt } = calculateTotals();
+      if (count < 7) {
+        const missing = CATEGORY_META.filter((c) => !state.selected[c.key]).map((c) => c.label);
+        showFeedback(
+          'warn',
+          'გთხოვთ აირჩიოთ 7-ვე ნაწილი ჩართვამდე!',
+          [`არ გაქვთ არჩეული: ${missing.join(', ')}`]
+        );
+        return;
+      }
+
+      resetMonitorVisual();
+      const errors = validateBuild();
+
+      const wrapper = document.getElementById('monitor-wrapper');
+      const screen = document.getElementById('monitor-screen');
+      const crack = document.getElementById('screen-crack');
+      const dot = document.getElementById('monitor-status-dot');
+      const led = document.getElementById('monitor-led');
+      const badge = document.getElementById('monitor-status-badge');
+      const content = document.getElementById('screen-content');
+
+      if (errors.length > 0) {
+        // EXPLOSION EFFECT + SOUND
+        state.monitorState = 'exploded';
+        playExplosionSound();
+        triggerExplosionCanvas();
+
+        wrapper.classList.add('animate-shake');
+        screen.classList.add('animate-boom-flash');
+        crack.style.opacity = '1';
+
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+        led.className = 'w-2.5 h-1 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]';
+        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-700';
+        badge.textContent = 'ავარია / აფეთქება!';
+
+        content.innerHTML = `
+          <div class="bg-slate-950/80 border border-rose-500/70 rounded-xl p-3 sm:p-4 max-w-[92%] backdrop-blur-sm space-y-1.5">
+            <div class="text-2xl sm:text-3xl">💥</div>
+            <div class="text-sm sm:text-base font-extrabold text-rose-400">ბუმ! სისტემა აფეთქდა!</div>
+            <p class="text-[11px] sm:text-xs text-rose-100/90">${errors[0]}</p>
+          </div>
+        `;
+
+        showFeedback('error', 'აღმოჩენილია პრობლემები — სისტემა ვერ ჩაირთო:', errors);
+      } else {
+        // SUCCESSFUL BOOT SEQUENCE + CHIME
+        state.monitorState = 'booting';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+        led.className = 'w-2.5 h-1 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]';
+        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700';
+        badge.textContent = 'იტვირთება...';
+
+        content.innerHTML = `
+          <div class="w-full max-w-[85%] text-left font-mono text-[10px] sm:text-xs text-emerald-400 space-y-1.5">
+            <div>> BIOS ინიციალიზაცია... OK</div>
+            <div>> CPU: ${state.selected.cpu.name}</div>
+            <div>> RAM: ${state.selected.ram.name} ... OK</div>
+            <div>> GPU: ${state.selected.gpu.name}</div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-3">
+              <div class="h-full bg-emerald-400 transition-all duration-[1100ms]" style="width: 100%"></div>
+            </div>
+          </div>
+        `;
+
+        state.bootTimer = setTimeout(() => {
+          state.monitorState = 'on';
+          playStartupChime();
+          screen.classList.add('boot-success-glow');
+
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-600';
+          badge.textContent = 'ჩართულია';
+
+          content.innerHTML = `
+            <div class="bg-emerald-950/75 border border-emerald-400/70 rounded-xl p-4 max-w-[92%] space-y-2 shadow-lg">
+              <div class="text-2xl sm:text-3xl">✅</div>
+              <div class="text-sm sm:text-base font-extrabold text-emerald-300">სისტემა წარმატებით ჩაირთო!</div>
+              <div class="text-xs sm:text-sm font-bold text-white">კლიენტი კმაყოფილია!</div>
+              <div class="text-[10px] sm:text-xs font-mono text-emerald-200/90 pt-1">
+                ${formatUSD(totalPrice)} / ${formatUSD(state.currentOrder.budget)} • ${totalWatt}W
+              </div>
+            </div>
+          `;
+
+          showFeedback('success', 'გილოცავთ! კომპიუტერი იდეალურად აიწყო!', [
+            `ყველა ნაწილი სრულად თავსებადია და შეესაბამება შეკვეთას „${state.currentOrder.typeLabel}“.`,
+            `საერთო ღირებულება: ${formatUSD(totalPrice)} (ბიუჯეტი: ${formatUSD(state.currentOrder.budget)}).`,
+          ]);
+        }, 1150);
+      }
+    }
+
+    function resetAll() {
+      state.selected = {
+        cpu: null,
+        mobo: null,
+        ram: null,
+        gpu: null,
+        storage: null,
+        case: null,
+        psu: null,
+      };
+      hideFeedback();
+      resetMonitorVisual();
+      renderPartsPanel();
+      renderChecklist();
+    }
+
+    // Event Listeners
+    document.getElementById('btn-new-order').addEventListener('click', generateNewOrder);
+    document.getElementById('btn-power-on').addEventListener('click', powerOnSimulation);
+    document.getElementById('btn-reset').addEventListener('click', resetAll);
+
+    // Initial Render
+    renderClientOrder();
+    renderTypeTabs();
+    renderPartsPanel();
+    renderChecklist();
+  </script>
+</body>
+</html>
